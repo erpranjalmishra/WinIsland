@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WinIsland</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="islandStage" class="stage" data-theme="obsidian">
+    <!-- MAIN DYNAMIC ISLAND PILL -->
+    <div id="island" class="island mode-collapsed" tabindex="0">
+      <div id="ambientGlow" class="ambient-glow"></div>
+
+      <!-- COLLAPSED / PEEK HEADER BAR -->
+      <div id="pillBar" class="pill-bar">
+        <div class="pill-left">
+          <div id="pillThumbWrap" class="pill-thumb-wrap">
+            <img id="pillThumbImg" class="pill-thumb-img hidden" alt="" />
+            <div id="pillOrb" class="pill-orb"></div>
+          </div>
+          <div id="pillTextWrap" class="pill-text-wrap">
+            <div id="pillPrimary" class="pill-primary">WinIsland</div>
+            <div id="pillSecondary" class="pill-secondary">Ready • Alt+I</div>
+          </div>
+        </div>
+
+        <div class="pill-right">
+          <div id="privacyDots" class="privacy-dots hidden">
+            <span id="micDot" class="p-dot mic hidden" title="Microphone in use"></span>
+            <span id="camDot" class="p-dot cam hidden" title="Camera in use"></span>
+          </div>
+          <div id="pillStatsMini" class="pill-stats-mini">
+            <span id="pillCpuMini">CPU 0%</span>
+          </div>
+          <button id="pillQuickPlayBtn" class="mini-icon-btn hidden" title="Play / Pause" aria-label="Play or Pause"></button>
+          <canvas id="miniEqCanvas" class="mini-eq-canvas" width="44" height="22"></canvas>
+        </div>
+      </div>
+
+      <!-- LIVE ACTIVITY POP-OUT CARD -->
+      <div id="activityCard" class="activity-card">
+        <div id="actVisual" class="act-visual">
+          <span id="actIconSlot" class="svg-slot"></span>
+          <img id="actThumb" class="act-thumb hidden" alt="" />
+          <div id="actSwatch" class="act-swatch hidden"></div>
+        </div>
+        <div class="act-content">
+          <div class="act-top">
+            <span id="actTag" class="act-tag">LIVE</span>
+            <span id="actTitle" class="act-title">Activity</span>
+          </div>
+          <div id="actDetail" class="act-detail">Ready</div>
+          <div id="actProgressWrap" class="act-progress-wrap hidden">
+            <div id="actProgressFill" class="act-progress-fill"></div>
+          </div>
+        </div>
+        <div id="actActions" class="act-actions"></div>
+      </div>
+
+      <!-- EXPANDED BODY -->
+      <div id="expandedBody" class="expanded-body">
+        <div class="top-nav">
+          <div id="tabGroup" class="tab-group" role="tablist">
+            <div id="tabSlider" class="tab-slider"></div>
+            <button class="tab-btn active" data-tab="music">Music</button>
+            <button class="tab-btn" data-tab="tray">Drop</button>
+            <button class="tab-btn" data-tab="clips">Clips</button>
+            <button class="tab-btn" data-tab="clock">Clock</button>
+            <button class="tab-btn" data-tab="focus">Focus</button>
+            <button class="tab-btn" data-tab="stats">Stats</button>
+            <button class="tab-btn" data-tab="tools">Tools</button>
+          </div>
+          <div class="nav-actions">
+            <button id="themeQuickBtn" class="icon-chip" title="Cycle Theme"></button>
+            <button id="pinBtn" class="icon-chip" title="Pin Island Open"></button>
+            <button id="settingsBtn" class="icon-chip" title="Settings"></button>
+            <button id="collapseBtn" class="icon-chip" title="Collapse (Esc)"></button>
+          </div>
+        </div>
+
+        <!-- SETTINGS DRAWER -->
+        <div id="settingsPanel" class="settings-panel hidden">
+          <div class="setting-row">
+            <label>Theme</label>
+            <div id="themeSwatches" class="theme-swatches">
+              <button class="swatch-btn" data-theme-id="obsidian" title="Obsidian OLED"></button>
+              <button class="swatch-btn" data-theme-id="cyber" title="Cyber Neon"></button>
+              <button class="swatch-btn" data-theme-id="emerald" title="Emerald Glass"></button>
+              <button class="swatch-btn" data-theme-id="sunset" title="Sunset Amber"></button>
+              <button class="swatch-btn" data-theme-id="rose" title="Rose Quartz"></button>
+              <button class="swatch-btn" data-theme-id="frost" title="Frosted Light"></button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label>Wi-Fi / LAN Adapter</label>
+            <select id="ifaceSelect"></select>
+          </div>
+          <div class="setting-row">
+            <label>Display Monitor</label>
+            <select id="displaySelect"></select>
+          </div>
+          <div class="setting-row check-row">
+            <label><input type="checkbox" id="peekTrackCheck" /> Track peek</label>
+            <label><input type="checkbox" id="dragMagnetCheck" /> Drag-magnet</label>
+            <label><input type="checkbox" id="popClipCheck" /> Live copy/paste</label>
+            <label><input type="checkbox" id="popDlCheck" /> Live downloads</label>
+            <label><input type="checkbox" id="popOsdCheck" /> Volume/Caps OSD</label>
+          </div>
+          <div class="setting-row">
+            <button id="openOutBtn" class="chip-btn">Open Output Folder</button>
+            <button id="closeSettingsBtn" class="chip-btn primary">Done</button>
+          </div>
+        </div>
+
+        <!-- SHARED QR OVERLAY -->
+        <div id="qrOverlay" class="qr-overlay hidden">
+          <div class="qr-card">
+            <img id="qrImg" class="qr-img" alt="QR Code" />
+            <div class="qr-info">
+              <div id="qrTitle" class="qr-title">Scan to Beam</div>
+              <div id="qrSubtitle" class="qr-sub">Open on same Wi-Fi</div>
+              <div id="qrUrlText" class="qr-url"></div>
+              <div class="qr-btns">
+                <button id="copyQrUrlBtn" class="chip-btn">Copy URL</button>
+                <button id="closeQrBtn" class="chip-btn primary">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 1: MUSIC & 6 EQUALIZERS -->
+        <section id="tab-music" class="tab-pane active">
+          <div class="music-hero">
+            <div class="album-wrap">
+              <img id="albumImg" class="album-img hidden" alt="" />
+              <div id="albumPlaceholder" class="album-placeholder"></div>
+            </div>
+            <div class="track-meta">
+              <div class="track-top">
+                <span id="appBadge" class="source-badge">No Media</span>
+                <span id="fftSourceBadge" class="fft-badge">WASAPI</span>
+              </div>
+              <div id="trackTitle" class="track-title">Nothing Playing</div>
+              <div id="trackArtist" class="track-artist">Play Spotify, YouTube, or any media app</div>
+            </div>
+            <div class="eq-pills" id="eqPills">
+              <button class="eq-pill active" data-eq="Bars">Bars</button>
+              <button class="eq-pill" data-eq="Mirror">Mirror</button>
+              <button class="eq-pill" data-eq="Wave">Wave</button>
+              <button class="eq-pill" data-eq="Ring">Ring</button>
+              <button class="eq-pill" data-eq="LED">LED</button>
+              <button class="eq-pill" data-eq="Horizon">Horizon</button>
+            </div>
+          </div>
+
+          <canvas id="spectrumCanvas" class="spectrum-canvas" width="580" height="88"></canvas>
+
+          <div class="progress-row">
+            <span id="timeElapsed" class="time-lbl">0:00</span>
+            <div id="seekBar" class="seek-bar" title="Click to seek">
+              <div id="seekFill" class="seek-fill"></div>
+            </div>
+            <span id="timeTotal" class="time-lbl">0:00</span>
+          </div>
+
+          <div class="controls-row">
+            <div class="transport-btns">
+              <button id="prevBtn" class="ctrl-btn" title="Previous"></button>
+              <button id="playPauseBtn" class="ctrl-btn play" title="Play / Pause"></button>
+              <button id="nextBtn" class="ctrl-btn" title="Next"></button>
+            </div>
+            <div class="volume-wrap">
+              <button id="muteBtn" class="vol-btn" title="Toggle Mute"></button>
+              <input id="volumeSlider" class="vol-slider" type="range" min="0" max="100" value="60" />
+              <span id="volPct" class="vol-pct">60%</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: DROP & QR TRAY -->
+        <section id="tab-tray" class="tab-pane">
+          <div class="tray-toolbar">
+            <div id="dropZone" class="drop-zone">
+              <span id="dropIconSlot" class="drop-icon"></span>
+              <span>Drop video, image, or any file here</span>
+            </div>
+            <button id="pickFilesBtn" class="chip-btn">Browse</button>
+            <button id="receiveQrBtn" class="chip-btn accent">Phone to PC QR</button>
+          </div>
+
+          <div id="trayList" class="tray-list">
+            <div class="tray-empty">
+              Drop a video to compress (1080p / 720p / Discord &lt;25MB), strip MP3, mute, make GIF — or beam any file straight to your phone via QR.
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: CLIPS VAULT (Text, Links, Math, Colors, Screenshots, Files) -->
+        <section id="tab-clips" class="tab-pane">
+          <div class="clips-toolbar">
+            <input id="clipSearchInput" class="txt-input" type="text" placeholder="Search copied files, images, text, links, math, colors..." />
+            <button id="snipNowBtn" class="chip-btn accent">Snip</button>
+            <button id="clearClipsBtn" class="chip-btn">Clear</button>
+          </div>
+          <div id="clipsList" class="tray-list">
+            <div class="tray-empty">
+              Copy files in Explorer, text, links, hex colors, math (`250*1.18`), or press `Win+Shift+S` — WinIsland captures them live here!
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: CLOCK, WORLD CLOCK & MINI CALENDAR -->
+        <section id="tab-clock" class="tab-pane">
+          <div class="clock-layout">
+            <div class="clock-hero-card">
+              <svg class="analog-clock" viewBox="0 0 120 120">
+                <circle class="clk-face" cx="60" cy="60" r="54" />
+                <g class="clk-ticks" id="clkTicks"></g>
+                <line id="clkHour" class="clk-hand hour" x1="60" y1="60" x2="60" y2="30" />
+                <line id="clkMin" class="clk-hand min" x1="60" y1="60" x2="60" y2="18" />
+                <line id="clkSec" class="clk-hand sec" x1="60" y1="68" x2="60" y2="14" />
+                <circle class="clk-pin" cx="60" cy="60" r="3.5" />
+              </svg>
+              <div class="clock-digital-wrap">
+                <div id="clockDigital" class="clock-digital">12:00:00</div>
+                <div id="clockDate" class="clock-date">Sunday, Dec 6</div>
+              </div>
+              <div id="worldClockList" class="world-clock-list"></div>
+            </div>
+
+            <div class="calendar-card">
+              <div class="cal-head">
+                <button id="calPrevBtn" class="icon-chip small"></button>
+                <span id="calMonthTitle" class="cal-title">December 2026</span>
+                <button id="calNextBtn" class="icon-chip small"></button>
+              </div>
+              <div class="cal-weekdays">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div id="calGrid" class="cal-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: FOCUS & AMBIENT -->
+        <section id="tab-focus" class="tab-pane">
+          <div class="timer-layout">
+            <div class="timer-ring-wrap">
+              <svg class="timer-svg" viewBox="0 0 120 120">
+                <circle class="ring-bg" cx="60" cy="60" r="50" />
+                <circle id="timerRingFg" class="ring-fg" cx="60" cy="60" r="50" />
+              </svg>
+              <div class="timer-center">
+                <div id="timerReadout" class="timer-readout">05:00</div>
+                <div id="timerLabelView" class="timer-sub">Quick Timer</div>
+              </div>
+            </div>
+            <div class="timer-controls">
+              <div class="preset-row">
+                <button class="chip-btn preset-btn" data-sec="60" data-lbl="1m Break">1m</button>
+                <button class="chip-btn preset-btn" data-sec="300" data-lbl="5m Timer">5m</button>
+                <button class="chip-btn preset-btn" data-sec="600" data-lbl="10m Timer">10m</button>
+                <button class="chip-btn preset-btn" data-sec="1500" data-lbl="Deep Focus">25m</button>
+                <button id="stopwatchBtn" class="chip-btn">Stopwatch</button>
+              </div>
+              <div class="custom-timer-row">
+                <input id="customMinInput" class="num-input" type="number" min="1" max="180" value="15" />
+                <span class="unit-lbl">min</span>
+                <input id="customLabelInput" class="txt-input" type="text" placeholder="Focus label..." maxlength="24" />
+                <button id="startCustomBtn" class="chip-btn primary">Start</button>
+              </div>
+              <div class="timer-action-row">
+                <button id="timerPauseBtn" class="chip-btn">Pause</button>
+                <button id="timerAddBtn" class="chip-btn">+1m</button>
+                <button id="timerResetBtn" class="chip-btn">Reset</button>
+              </div>
+              <div class="ambient-mixer">
+                <span class="ambient-lbl">Ambient</span>
+                <button class="chip-btn amb-btn" data-amb="rain">Rain</button>
+                <button class="chip-btn amb-btn" data-amb="brown">Brown</button>
+                <button class="chip-btn amb-btn" data-amb="gamma">40Hz</button>
+                <input id="ambVolSlider" class="amb-slider" type="range" min="0" max="100" value="35" title="Ambient volume" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: STATS -->
+        <section id="tab-stats" class="tab-pane">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-head"><span>CPU</span><strong id="statCpuVal">0%</strong></div>
+              <canvas id="cpuSpark" class="spark-canvas" width="250" height="44"></canvas>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head"><span>Memory</span><strong id="statRamVal">0%</strong></div>
+              <div id="statRamSub" class="stat-sub">0 / 0 GB</div>
+              <canvas id="ramSpark" class="spark-canvas" width="250" height="32"></canvas>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head"><span>Network</span><strong id="statNetVal">0 KB/s</strong></div>
+              <div id="statNetSub" class="stat-sub">Down 0 KB/s • Up 0 KB/s</div>
+              <canvas id="netSpark" class="spark-canvas" width="250" height="32"></canvas>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head"><span id="statPowerLabel">Power</span><strong id="statBatVal">100%</strong></div>
+              <div id="statBatSub" class="stat-sub">AC Connected</div>
+              <div id="statDiskSub" class="stat-sub">Disk: -- GB free</div>
+              <div class="meter-track"><div id="statPeakFill" class="meter-fill"></div></div>
+            </div>
+          </div>
+          <div id="privacyBanner" class="privacy-banner">
+            <span id="privacyText">Mic &amp; Camera Idle • Audio Peak 0%</span>
+          </div>
+        </section>
+
+        <!-- TAB 7: TOOLS & SCRATCHPAD -->
+        <section id="tab-tools" class="tab-pane">
+          <div class="tools-row">
+            <button id="caffeineBtn" class="tool-pill" title="Keep PC & Screen Awake">
+              <span id="caffeineIconSlot" class="svg-slot"></span>
+              <span id="caffeineLbl">Caffeine Off</span>
+            </button>
+            <button id="toolSnipBtn" class="tool-pill"><span class="svg-slot" data-icon="scissors"></span><span>Snip</span></button>
+            <button id="toolCalcBtn" class="tool-pill"><span class="svg-slot" data-icon="calc"></span><span>Calc</span></button>
+            <button id="toolDownloadsBtn" class="tool-pill"><span class="svg-slot" data-icon="download"></span><span>Downloads</span></button>
+            <button id="toolBeamBridgeBtn" class="tool-pill"><span class="svg-slot" data-icon="phone"></span><span>Phone</span></button>
+          </div>
+          <div class="scratch-card">
+            <div class="scratch-head">
+              <span>Quick Scratchpad</span>
+              <div class="scratch-actions">
+                <button id="scratchCopyBtn" class="mini-action">Copy</button>
+                <button id="scratchQrBtn" class="mini-action">QR to Phone</button>
+                <button id="scratchClearBtn" class="mini-action">Clear</button>
+              </div>
+            </div>
+            <textarea id="scratchTextarea" class="scratch-textarea" placeholder="Jot down a quick note, command, or link... (auto-saved)"></textarea>
+          </div>
+        </section>
+      </div>
+
+      <!-- TRANSIENT TOAST BANNER -->
+      <div id="toastBar" class="toast-bar hidden">
+        <span id="toastTitle" class="toast-title"></span>
+        <span id="toastDetail" class="toast-detail"></span>
+      </div>
+    </div>
+
+    <!-- SATELLITE LIVE ACTIVITY PILL -->
+    <button id="satellitePill" class="satellite-pill hidden" title="Active Live Activity">
+      <span id="satDot" class="sat-dot"></span>
+      <span id="satIconSlot" class="svg-slot small"></span>
+      <span id="satText" class="sat-text">04:59</span>
+    </button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

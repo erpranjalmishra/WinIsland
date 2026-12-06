@@ -540,7 +540,10 @@ function createWindow() {
         });
         await waitMs(450);
         fs.writeFileSync(path.join(smokeDir, 'activity-copy.png'), (await mainWindow.webContents.capturePage()).toPNG());
-        emit('shellcopy:state', { active: false });
+        emit('shellcopy:state', { active: true, title: 'Copying 3 items', percent: 100 });
+        await waitMs(3900);
+        const postCopyMode = await mainWindow.webContents.executeJavaScript('document.getElementById("island").className');
+        console.log('POST_COPY_MODE', postCopyMode);
 
         emit('island:command', { type: 'toggle-expand' });
         await waitMs(650);

@@ -1809,6 +1809,26 @@ window.winIsland.onClipAdded((clip) => {
 });
 
 // Live Windows Explorer File Copy/Move Progress
+let shellCopyWatchdog = null;
+function finishShellCopyBanner() {
+  if (shellCopyWatchdog) {
+    clearTimeout(shellCopyWatchdog);
+    shellCopyWatchdog = null;
+  }
+  if (!state.activeShellCopy) return;
+  state.activeShellCopy = null;
+  renderSatellitePill();
+  showLiveActivity({
+    tag: 'COPY COMPLETE',
+    title: 'Files Copied',
+    detail: 'Transfer finished',
+    icon: 'check',
+    progress: 1,
+    durationMs: 2200,
+    targetTab: 'clips',
+  });
+}
+
 window.winIsland.onShellCopy((info) => {
   if (info.active) {
     state.activeShellCopy = info;
@@ -1825,23 +1845,22 @@ window.winIsland.onShellCopy((info) => {
       durationMs: 0,
       targetTab: 'clips',
     });
+
+    if (shellCopyWatchdog) clearTimeout(shellCopyWatchdog);
+    const timeoutMs = info.percent >= 99.5 ? 1500 : 4000;
+    shellCopyWatchdog = setTimeout(() => finishShellCopyBanner(), timeoutMs);
   } else if (state.activeShellCopy) {
-    state.activeShellCopy = null;
-    renderSatellitePill();
-    showLiveActivity({
-      tag: 'COPY COMPLETE',
-      title: 'Files Copied',
-      detail: 'Explorer transfer finished',
-      icon: 'check',
-      progress: 1,
-      durationMs: 2800,
-      targetTab: 'clips',
-    });
+    finishShellCopyBanner();
   }
 });
 
 // Live WinIsland Paste-To-Folder Byte Progress
 window.winIsland.onLocalCopyProgress((prog) => {
+  if ((prog.percent || 0) >= 100) {
+    state.activeLocalCopy = null;
+    renderSatellitePill();
+    return;
+  }
   state.activeLocalCopy = prog;
   renderSatellitePill();
   showLiveActivity({

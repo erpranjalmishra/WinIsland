@@ -48,6 +48,9 @@ namespace WinIslandBridge
         // Clipboard & Explorer copy progress state
         private static uint _lastClipSeq = 0;
         private static bool _wasExplorerCopyActive = false;
+        private static DateTime _at100Since = DateTime.MinValue;
+        private static bool _suppressed100Hwnd = false;
+        private static IntPtr _lastShellHwnd = IntPtr.Zero;
 
         static int Main(string[] args)
         {
@@ -262,14 +265,39 @@ namespace WinIslandBridge
             }
         }
 
-        // Real-time Windows File Explorer Copy/Move Progress via OperationStatusWindow
+        // Real-time Windows File Explorer Copy/Move Progress via visible OperationStatusWindow
+        private static IntPtr FindVisibleOperationStatusWindow()
+        {
+            IntPtr found = IntPtr.Zero;
+            EnumWindows(delegate(IntPtr h, IntPtr lParam)
+            {
+                if (!IsWindowVisible(h)) return true;
+                StringBuilder cls = new StringBuilder(64);
+                GetClassName(h, cls, cls.Capacity);
+                if (string.Equals(cls.ToString(), "OperationStatusWindow", StringComparison.Ordinal))
+                {
+                    RECT r;
+                    if (GetWindowRect(h, out r) && (r.Right - r.Left) > 40 && (r.Bottom - r.Top) > 40)
+                    {
+                        found = h;
+                        return false;
+                    }
+                }
+                return true;
+            }, IntPtr.Zero);
+            return found;
+        }
+
         private static void CheckExplorerCopyProgress()
         {
             try
             {
-                IntPtr hwnd = FindWindow("OperationStatusWindow", null);
+                IntPtr hwnd = FindVisibleOperationStatusWindow();
                 if (hwnd == IntPtr.Zero)
                 {
+                    _at100Since = DateTime.MinValue;
+                    _suppressed100Hwnd = false;
+                    _lastShellHwnd = IntPtr.Zero;
                     if (_wasExplorerCopyActive)
                     {
                         _wasExplorerCopyActive = false;
@@ -280,6 +308,15 @@ namespace WinIslandBridge
                     }
                     return;
                 }
+
+                if (hwnd != _lastShellHwnd)
+                {
+                    _lastShellHwnd = hwnd;
+                    _at100Since = DateTime.MinValue;
+                    _suppressed100Hwnd = false;
+                }
+
+                if (_suppressed100Hwnd) return;
 
                 string title = GetWindowTitleText(hwnd);
                 double percent = -1;
@@ -347,6 +384,28 @@ namespace WinIslandBridge
                         double p;
                         if (double.TryParse(m.Groups[1].Value, out p)) percent = p;
                     }
+                }
+
+                if (percent >= 99.9)
+                {
+                    if (_at100Since == DateTime.MinValue) _at100Since = DateTime.UtcNow;
+                    if ((DateTime.UtcNow - _at100Since).TotalSeconds > 1.4)
+                    {
+                        _suppressed100Hwnd = true;
+                        if (_wasExplorerCopyActive)
+                        {
+                            _wasExplorerCopyActive = false;
+                            var doneEv = new Dictionary<string, object>();
+                            doneEv["type"] = "shellCopy";
+                            doneEv["active"] = false;
+                            EmitJson(doneEv);
+                        }
+                        return;
+                    }
+                }
+                else
+                {
+                    _at100Since = DateTime.MinValue;
                 }
 
                 _wasExplorerCopyActive = true;
@@ -1028,6 +1087,31 @@ namespace WinIslandBridge
 
         [DllImport("user32.dll")]
         private static extern uint GetClipboardSequenceNumber();
+
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
 
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
         private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);

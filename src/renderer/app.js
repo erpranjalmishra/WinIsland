@@ -236,9 +236,10 @@ let audioCtx = null;
 let analyser = null;
 let fftBins = null;
 let loopbackConnected = false;
-const smoothBars = new Array(28).fill(0.08);
-const peakCaps = new Array(28).fill(0.1);
-const miniBars = new Array(6).fill(0.12);
+let agcCeiling = 0.14;
+const smoothBars = new Array(28).fill(0.14);
+const peakCaps = new Array(28).fill(0.18);
+const miniBars = new Array(6).fill(0.22);
 const particles = Array.from({ length: 18 }, () => ({
   x: Math.random(),
   y: Math.random(),
@@ -1147,33 +1148,46 @@ async function showReceiveQr() {
 
 // 60fps Multi-Mode Audio Equalizer Engine (Bars, Mirror, Wave, Ring, LED, Horizon)
 function drawAudioVisualizers(now) {
-  const peak = Number(state.native.audioPeak) || 0;
+  const rawPeak = Number(state.native.audioPeak) || 0;
   const isPlaying = state.native.media?.status === 'Playing';
-  let activeEnergy = peak;
 
-  if (loopbackConnected && fftBins) {
+  // Perceptual Auto-Gain Control so normal movie/music volumes animate boldly
+  agcCeiling = Math.max(0.1, agcCeiling * 0.992, rawPeak);
+  const normPeak = rawPeak > 0.002 ? Math.min(1, Math.pow(rawPeak / agcCeiling, 0.52) * 1.05) : 0;
+
+  let activeEnergy = normPeak;
+  const useFft = loopbackConnected && fftBins;
+  if (useFft) {
     analyser.getByteFrequencyData(fftBins);
     let sum = 0;
-    for (let i = 0; i < 24; i++) sum += fftBins[i] || 0;
-    activeEnergy = sum / (24 * 255);
+    for (let i = 0; i < 18; i++) sum += fftBins[i] || 0;
+    const fftEnergy = Math.min(1, Math.pow(sum / (18 * 255), 0.58) * 1.45);
+    if (fftEnergy > 0.04) activeEnergy = Math.max(normPeak * 0.5, fftEnergy);
   }
 
-  islandEl.style.setProperty('--beat', String(Math.min(1, activeEnergy * 2.2)));
+  islandEl.style.setProperty('--beat', String(Math.min(1, activeEnergy * 1.25)));
 
   const barCount = smoothBars.length;
   for (let i = 0; i < barCount; i++) {
-    let target = 0.06;
-    if (loopbackConnected && fftBins && activeEnergy > 0.01) {
-      target = Math.max(0.06, (fftBins[Math.min(fftBins.length - 1, i)] || 0) / 255);
-    } else if (peak > 0.008 || isPlaying) {
-      const base = Math.max(peak, isPlaying ? 0.17 : 0);
-      const wave = 0.55 + 0.45 * Math.sin(now * 0.0075 + i * 0.65) * Math.cos(now * 0.004 + i * 0.3);
-      const envelope = 1 - Math.abs(i - barCount / 2) / (barCount * 0.85);
-      target = Math.max(0.07, Math.min(1, base * (0.7 + wave * 0.9) * (0.65 + 0.45 * envelope)));
+    let target = 0.08;
+    if (useFft && activeEnergy > 0.04) {
+      // Focus on energetic bass/mid bins (0..19) mirrored subtly for upper bars
+      const binIdx = Math.min(19, Math.floor((i / barCount) * 20));
+      const rawBin = (fftBins[binIdx] || 0) / 255;
+      const boosted = Math.min(1, Math.pow(rawBin, 0.56) * 1.55);
+      target = Math.max(0.12, boosted);
+    } else if (normPeak > 0.02 || isPlaying) {
+      const floor = isPlaying ? 0.34 : 0.08;
+      const energy = Math.max(floor, normPeak);
+      const w1 = Math.sin(now * 0.0095 + i * 0.58);
+      const w2 = Math.cos(now * 0.0062 - i * 0.42);
+      const wave = 0.5 + 0.5 * (w1 * 0.65 + w2 * 0.35);
+      const envelope = 0.72 + 0.38 * (1 - Math.abs(i - barCount / 2) / (barCount * 0.65));
+      target = Math.max(0.12, Math.min(1, energy * (0.45 + wave * 0.72) * envelope));
     }
-    smoothBars[i] += (target - smoothBars[i]) * (target > smoothBars[i] ? 0.42 : 0.17);
+    smoothBars[i] += (target - smoothBars[i]) * (target > smoothBars[i] ? 0.46 : 0.2);
     if (smoothBars[i] > peakCaps[i]) peakCaps[i] = smoothBars[i];
-    else peakCaps[i] = Math.max(smoothBars[i], peakCaps[i] - 0.008);
+    else peakCaps[i] = Math.max(smoothBars[i], peakCaps[i] - 0.009);
   }
 
   const colors = getThemeColors();
@@ -1310,22 +1324,30 @@ function drawAudioVisualizers(now) {
     }
   }
 
-  // Mini pill bars
+  // Mini pill bars (high-contrast energetic 6-bar equalizer with distinct per-bar motion)
   const mw = miniEqCanvas.width;
   const mh = miniEqCanvas.height;
   miniEqCtx.clearRect(0, 0, mw, mh);
   const mCount = miniBars.length;
-  const mGap = 3;
+  const mGap = 3.5;
   const mW = (mw - mGap * (mCount - 1)) / mCount;
   for (let i = 0; i < mCount; i++) {
-    const sample = smoothBars[i * 4] || 0.08;
-    miniBars[i] += (sample - miniBars[i]) * 0.32;
-    const bh = Math.max(3, miniBars[i] * (mh - 4));
+    const idx = Math.min(barCount - 1, Math.round((i / (mCount - 1)) * (barCount - 3)));
+    const rawBand = smoothBars[idx] || 0.12;
+    const trebleLift = 0.88 + i * 0.12;
+    const pulseWave = 0.72 + 0.35 * Math.sin(now * 0.011 + i * 1.35);
+    const targetMini = Math.max(0.16, Math.min(1, rawBand * trebleLift * pulseWave * 1.15));
+    miniBars[i] += (targetMini - miniBars[i]) * (targetMini > miniBars[i] ? 0.52 : 0.25);
+    const bh = Math.max(4, miniBars[i] * (mh - 3));
     const x = i * (mW + mGap);
     const y = (mh - bh) / 2;
-    miniEqCtx.fillStyle = i % 2 === 0 ? colors.c1 : colors.c2;
+    const mGrad = miniEqCtx.createLinearGradient(0, y, 0, y + bh);
+    mGrad.addColorStop(0, colors.c1);
+    mGrad.addColorStop(0.55, colors.c2);
+    mGrad.addColorStop(1, colors.c3);
+    miniEqCtx.fillStyle = mGrad;
     miniEqCtx.beginPath();
-    miniEqCtx.roundRect(x, y, mW, bh, 2);
+    miniEqCtx.roundRect(x, y, mW, bh, 2.5);
     miniEqCtx.fill();
   }
 
